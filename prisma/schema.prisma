@@ -1,0 +1,221 @@
+// Arena X — Database schema (PostgreSQL + Prisma)
+// Interview note: this file is the single source of truth for the database.
+// Prisma generates a type-safe client from it, so we never write raw SQL by hand.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums: fixed lists of allowed values ----------
+enum Role {
+  PLAYER
+  ADMIN
+}
+
+enum StationType {
+  PC
+  PS5
+  XBOX
+}
+
+enum StationStatus {
+  ACTIVE
+  MAINTENANCE
+}
+
+enum BookingStatus {
+  PENDING // created, payment not done yet
+  CONFIRMED // payment verified on the server
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum TournamentStatus {
+  UPCOMING
+  LIVE
+  COMPLETED
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+}
+
+// ---------- Users ----------
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String // bcrypt hash only — never store plain passwords
+  role         Role     @default(PLAYER)
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bookings    Booking[]
+  captainedTeams Team[]      @relation("TeamCaptain")
+  teamMembers    TeamMember[]
+  leaderboard    Leaderboard?
+
+  @@map("users")
+}
+
+// ---------- Gaming stations (PCs / consoles) ----------
+model Station {
+  id           String        @id @default(cuid())
+  name         String        @unique // e.g. "PC-01"
+  type         StationType
+  specs        String // e.g. "RTX 4060, 240Hz monitor"
+  pricePerHour Int // in rupees
+  status       StationStatus @default(ACTIVE)
+  row          Int // seat-map position
+  column       Int
+  createdAt    DateTime      @default(now())
+
+  bookings Booking[]
+
+  @@map("stations")
+}
+
+// ---------- Bookings ----------
+model Booking {
+  id          String        @id @default(cuid())
+  userId      String
+  stationId   String
+  date        DateTime      @db.Date // booking day
+  startTime   String // "18:00" (24-hour slot start)
+  endTime     String // "19:00"
+  status      BookingStatus @default(PENDING)
+  totalAmount Int // in rupees, calculated on the server
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  station Station  @relation(fields: [stationId], references: [id])
+  payment Payment?
+
+  // ★ NO DOUBLE BOOKING GUARANTEE ★
+  // The database itself rejects a second booking for the same station,
+  // same date and same start time — even if two users click at the
+  // exact same moment. This is stronger than checking in code.
+  @@unique([stationId, date, startTime])
+  @@index([userId])
+  @@index([date])
+  @@map("bookings")
+}
+
+// ---------- Payments (Razorpay, test mode) ----------
+model Payment {
+  id                String        @id @default(cuid())
+  bookingId         String        @unique
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  amount            Int // in paise (Razorpay uses smallest unit)
+  status            PaymentStatus @default(CREATED)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+// ---------- Tournaments ----------
+model Tournament {
+  id          String           @id @default(cuid())
+  title       String
+  game        String // e.g. "BGMI", "Valorant"
+  prizePool   Int // in rupees
+  entryFee    Int              @default(0)
+  startDate   DateTime
+  maxTeams    Int
+  status      TournamentStatus @default(UPCOMING)
+  bannerUrl   String?
+  createdAt   DateTime         @default(now())
+
+  teams   Team[]
+  matches Match[]
+
+  @@map("tournaments")
+}
+
+model Team {
+  id           String   @id @default(cuid())
+  name         String
+  captainId    String
+  tournamentId String
+  createdAt    DateTime @default(now())
+
+  captain    User         @relation("TeamCaptain", fields: [captainId], references: [id])
+  tournament Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  members    TeamMember[]
+
+  matchesAsA Match[] @relation("MatchTeamA")
+  matchesAsB Match[] @relation("MatchTeamB")
+  matchesWon Match[] @relation("MatchWinner")
+
+  // One team name per tournament, and a captain registers one team per tournament
+  @@unique([tournamentId, name])
+  @@unique([tournamentId, captainId])
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId String
+  userId String
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@map("team_members")
+}
+
+// ---------- Matches (tournament brackets) ----------
+model Match {
+  id           String      @id @default(cuid())
+  tournamentId String
+  round        Int // 1 = quarter-final, 2 = semi-final, 3 = final (example)
+  teamAId      String?
+  teamBId      String?
+  scoreA       Int         @default(0)
+  scoreB       Int         @default(0)
+  winnerId     String?
+  status       MatchStatus @default(SCHEDULED)
+  scheduledAt  DateTime?
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teamA      Team?      @relation("MatchTeamA", fields: [teamAId], references: [id])
+  teamB      Team?      @relation("MatchTeamB", fields: [teamBId], references: [id])
+  winner     Team?      @relation("MatchWinner", fields: [winnerId], references: [id])
+
+  @@index([tournamentId])
+  @@map("matches")
+}
+
+// ---------- Leaderboard (updated from match results) ----------
+model Leaderboard {
+  id     String @id @default(cuid())
+  userId String @unique
+  wins   Int    @default(0)
+  losses Int    @default(0)
+  points Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([points(sort: Desc)])
+  @@map("leaderboard")
+}
