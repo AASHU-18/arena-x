@@ -2,6 +2,20 @@
 
 A production-quality, full-stack esports arena platform where players **book gaming stations** (PC / PS5 / Xbox), **join tournaments**, and follow a **live leaderboard**. Built as a portfolio project with clean, commented, interview-friendly code.
 
+## 🎮 Live Demo
+
+👉 **[Try the live demo](https://aashu-18.github.io/arena-x-live-demo/)** — interactive preview with demo data (booking flow, tournaments, leaderboard, dashboards). Full production code is in this repository.
+
+## 📸 Screenshots
+
+| Home | Booking (seat map) |
+|---|---|
+| ![Home](screenshots/home.png) | ![Booking](screenshots/booking.png) |
+
+| Tournaments | Leaderboard |
+|---|---|
+| ![Tournaments](screenshots/tournaments.png) | ![Leaderboard](screenshots/leaderboard.png) |
+
 ## ✨ Features
 - **Home** — hero, live stats, upcoming tournaments, pricing
 - **Tournaments** — list with game/status filters, details, team registration, brackets grouped by round
