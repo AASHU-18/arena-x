@@ -1,0 +1,19 @@
+# Local PostgreSQL for Arena X development.
+# Start:  docker compose up -d
+# Stop:   docker compose down
+services:
+  db:
+    image: postgres:16
+    container_name: arena-x-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: arenax
+      POSTGRES_PASSWORD: arenax_password
+      POSTGRES_DB: arenax
+    ports:
+      - "5432:5432"
+    volumes:
+      - arena-x-data:/var/lib/postgresql/data
+
+volumes:
+  arena-x-data:

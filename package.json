@@ -1,0 +1,31 @@
+{
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "bcrypt": "^5.1.1"
+  },
+  "description": "Arena X \u2014 esports arena platform: book gaming stations, join tournaments, live leaderboard.",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "prisma": "^6.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.0"
+  },
+  "name": "arena-x",
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  },
+  "private": true,
+  "scripts": {
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "ts-node prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "dev:api": "npm --prefix apps/api run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "install:all": "npm install && npm --prefix apps/api install && npm --prefix apps/web install",
+    "dev": "npm --prefix apps/api run dev",
+    "test": "npm --prefix apps/api test",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build"
+  },
+  "version": "1.0.0"
+}
